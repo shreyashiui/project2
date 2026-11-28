@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Buddy</title>
+
+<style>
+  /* ---------- COLORS (change these to restyle the whole site) ---------- */
+  :root {
+    --navy: #14213d;
+    --blue: #2b59c3;
+    --yellow: #ffc233;
+    --red: #d62839;
+    --bg: #f3f6fb;
+    --white: #ffffff;
+    --text: #1d2433;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* ---------- HEADER ---------- */
+  header {
+    background: var(--navy);
+    color: var(--white);
+    padding: 20px;
+    text-align: center;
+  }
+  header h1 { margin: 0; font-size: 2rem; }
+  header p { margin: 6px 0 0; color: var(--yellow); }
+
+  /* ---------- TAB BUTTONS ---------- */
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px;
+    background: var(--white);
+    border-bottom: 2px solid #dde3ee;
+  }
+  nav button {
+    padding: 10px 16px;
+    border: 2px solid var(--navy);
+    background: var(--white);
+    color: var(--navy);
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  nav button.active {
+    background: var(--navy);
+    color: var(--white);
+  }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid var(--yellow);
+  }
+
+  /* ---------- MAIN AREA ---------- */
+  main { max-width: 700px; margin: 20px auto; padding: 0 14px; }
+
+  /* Only the section with class "show" is visible */
+  section { display: none; }
+  section.show { display: block; }
+
+  h2 { color: var(--navy); }
+
+  /* ---------- CARDS (one per class / event / item) ---------- */
+  .card {
+    background: var(--white);
+    border-left: 6px solid var(--blue);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+  .card h3 { margin: 0 0 4px; }
+  .card p { margin: 3px 0; }
+  .card.cancelled { border-left-color: var(--red); background: #fdeced; }
+  .card.cancelled h3 { text-decoration: line-through; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    background: var(--red);
+    color: var(--white);
+  }
+  .tag.found { background: #2a9d4b; }
+  .tag.lost { background: #e07b00; }
+
+  .small-btn {
+    margin-top: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--navy);
+    background: var(--white);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  select, input {
+    padding: 9px;
+    font-size: 1rem;
+    border: 1px solid #aab3c5;
+    border-radius: 6px;
+    margin: 4px 0;
+    width: 100%;
+  }
+  form { background: var(--white); padding: 14px; border-radius: 6px; margin-bottom: 16px; }
+  form button {
+    padding: 10px 16px;
+    background: var(--blue);
+    color: var(--white);
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .empty { color: #5b6477; font-style: italic; }
+
+  /* Photo shown on a lost/found card */
+  .item-photo {
+    display: block;
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 6px;
+    margin-top: 8px;
+  }
+
+  /* Canteen crowd colors: green = less crowd, orange = moderate, red = very busy */
+  .card.low { border-left-color: #2a9d4b; }
+  .card.medium { border-left-color: #e07b00; }
+  .card.high { border-left-color: var(--red); }
+  .tag.low { background: #2a9d4b; }
+  .tag.medium { background: #e07b00; }
+  .tag.high { background: var(--red); }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>Campus Buddy</h1>
+  <p>Your classes, events and lost items in one place</p>
+</header>
+
+<!-- The 4 tab buttons. onclick calls showSection() from the JavaScript below -->
+<nav>
+  <button class="active" onclick="showSection('schedule', this)">Class Schedule</button>
+  <button onclick="showSection('cancelled', this)">Cancelled Classes</button>
+  <button onclick="showSection('events', this)">Event Alerts</button>
+  <button onclick="showSection('lostfound', this)">Lost &amp; Found</button>
+  <button onclick="showSection('canteen', this)">Canteen Crowd</button>
+</nav>
+
+<main>
+
+  <!-- 1. CLASS SCHEDULE -->
+  <section id="schedule" class="show">
+    <h2>Class Schedule</h2>
+    <!-- Step 1: choose your branch. This also filters the Cancelled tab. -->
+    <label for="branchSelect">Branch:</label>
+    <select id="branchSelect" onchange="branchChanged()">
+      <option value="All">All branches</option>
+      <option>CSE</option>
+      <option>ECE</option>
+      <option>Mechanical</option>
+    </select>
+
+    <!-- Step 2: choose a day -->
+    <label for="daySelect">Day:</label>
+    <select id="daySelect" onchange="showSchedule()">
+      <option value="All">All days</option>
+      <option>Monday</option>
+      <option>Tuesday</option>
+      <option>Wednesday</option>
+      <option>Thursday</option>
+      <option>Friday</option>
+    </select>
+
+    <!-- Step 3: choose a subject (the options are filled by JavaScript) -->
+    <label for="subjectSelect">Subject:</label>
+    <select id="subjectSelect" onchange="showSchedule()"></select>
+
+    <div id="scheduleList"></div>
+  </section>
+
+  <!-- 2. CANCELLED CLASSES -->
+  <section id="cancelled">
+    <h2>Cancelled Classes</h2>
+    <div id="cancelledList"></div>
+  </section>
+
+  <!-- 3. EVENT ALERTS -->
+  <section id="events">
+    <h2>Event Alerts</h2>
+    <div id="eventList"></div>
+  </section>
+
+  <!-- 4. LOST AND FOUND -->
+  <section id="lostfound">
+    <h2>Lost &amp; Found Hub</h2>
+
+    <!-- Form to report a new item -->
+    <form onsubmit="addItem(event)">
+      <label for="itemName">Item name</label>
+      <input id="itemName" required placeholder="e.g. Blue water bottle">
+
+      <label for="itemPlace">Where?</label>
+      <input id="itemPlace" required placeholder="e.g. Library">
+
+      <label for="itemType">Is it lost or found?</label>
+      <select id="itemType">
+        <option value="lost">I lost it</option>
+        <option value="found">I found it</option>
+      </select>
+
+      <label for="itemContact">Your contact (phone or email)</label>
+      <input id="itemContact" required placeholder="e.g. 98765 43210">
+
+      <label for="itemPhoto">Photo of the item (optional)</label>
+      <input id="itemPhoto" type="file" accept="image/*">
+
+      <button type="submit">Post item</button>
+    </form>
+
+    <div id="itemList"></div>
+  </section>
+
+  <!-- 5. CANTEEN CROWD -->
+  <section id="canteen">
+    <h2>Canteen Crowd</h2>
+    <div id="canteenNow"></div>
+
+    <p>At the canteen now? Tell others how it looks:</p>
+    <button class="small-btn" onclick="reportCrowd('Low')">Less crowd</button>
+    <button class="small-btn" onclick="reportCrowd('Medium')">Moderate</button>
+    <button class="small-btn" onclick="reportCrowd('High')">Very busy</button>
+
+    <h3>Usual crowd through the day</h3>
+    <div id="canteenSlots"></div>
+  </section>
+
+</main>
+
+<script>
+  /* =====================================================
+     DATA: sample data stored in arrays (no database needed).
+     Each { ... } is one object with details about one thing.
+     Replace these with your real college timetable.
+     ===================================================== */
+
+  var classes = [
+    { id: 1,  branch: "CSE",        day: "Monday",    time: "9:00 - 10:00",  subject: "Mathematics",         room: "Room 101",     cancelled: false },
+    { id: 2,  branch: "CSE",        day: "Monday",    time: "10:15 - 11:15", subject: "Programming in C",    room: "Computer Lab", cancelled: false },
+    { id: 3,  branch: "CSE",        day: "Tuesday",   time: "11:30 - 12:30", subject: "English",             room: "Room 204",     cancelled: true  },
+    { id: 4,  branch: "CSE",        day: "Wednesday", time: "10:00 - 11:00", subject: "Mathematics",         room: "Room 101",     cancelled: false },
+    { id: 5,  branch: "ECE",        day: "Monday",    time: "9:00 - 10:00",  subject: "Physics",             room: "Room 102",     cancelled: false },
+    { id: 6,  branch: "ECE",        day: "Tuesday",   time: "10:15 - 11:15", subject: "Basic Electronics",   room: "Room 103",     cancelled: false },
+    { id: 7,  branch: "ECE",        day: "Thursday",  time: "9:00 - 11:00",  subject: "Physics",             room: "Lab 2",        cancelled: true  },
+    { id: 8,  branch: "ECE",        day: "Friday",    time: "11:00 - 12:00", subject: "Mathematics",         room: "Room 102",     cancelled: false },
+    { id: 9,  branch: "Mechanical", day: "Monday",    time: "11:30 - 12:30", subject: "Engineering Drawing", room: "Room 305",     cancelled: false },
+    { id: 10, branch: "Mechanical", day: "Wednesday", time: "9:00 - 10:00",  subject: "Mechanics",           room: "Room 306",     cancelled: false },
+    { id: 11, branch: "Mechanical", day: "Thursday",  time: "2:00 - 3:00",   subject: "Mathematics",         room: "Room 306",     cancelled: false },
+    { id: 12, branch: "Mechanical", day: "Friday",    time: "2:00 - 3:00",   subject: "Engineering Drawing", room: "Room 305",     cancelled: false }
+  ];
+
+  var events = [
+    { name: "Club Orientation",   date: "Mon, 2 Dec",  time: "4:00 PM", venue: "Main Auditorium" },
+    { name: "Coding Contest",     date: "Wed, 4 Dec",  time: "2:00 PM", venue: "Computer Lab" },
+    { name: "Cultural Fest Meet", date: "Fri, 6 Dec",  time: "5:30 PM", venue: "Open Ground" }
+  ];
+
+  var items = [
+    { name: "Black umbrella",  place: "Canteen",  type: "found", contact: "98765 11111" },
+    { name: "Student ID card", place: "Library",  type: "lost",  contact: "98765 22222" }
+  ];
+
+  /* =====================================================
+     FUNCTION: switch between the 4 tabs
+     ===================================================== */
+  function showSection(sectionId, clickedButton) {
+    // hide all sections
+    var allSections = document.querySelectorAll("section");
+    for (var i = 0; i < allSections.length; i++) {
+      allSections[i].classList.remove("show");
+    }
+    // un-highlight all buttons
+    var allButtons = document.querySelectorAll("nav button");
+    for (var j = 0; j < allButtons.length; j++) {
+      allButtons[j].classList.remove("active");
+    }
+    // show the chosen section and highlight the clicked button
+    document.getElementById(sectionId).classList.add("show");
+    clickedButton.classList.add("active");
+  }
+
+  /* =====================================================
+     FEATURE 1: show the class schedule for the chosen day
+     ===================================================== */
+  // Fill the Subject dropdown with the subjects of the chosen branch
+  function fillSubjects() {
+    var branch = document.getElementById("branchSelect").value;
+    var subjectBox = document.getElementById("subjectSelect");
+    var subjects = [];
+
+    for (var i = 0; i < classes.length; i++) {
+      var c = classes[i];
+      // add the subject only if the branch matches and it isn't already in the list
+      if ((branch === "All" || c.branch === branch) && subjects.indexOf(c.subject) === -1) {
+        subjects.push(c.subject);
+      }
+    }
+
+    var options = '<option value="All">All subjects</option>';
+    for (var j = 0; j < subjects.length; j++) {
+      options += '<option>' + subjects[j] + '</option>';
+    }
+    subjectBox.innerHTML = options;
+  }
+
+  // Runs when the branch changes: new subject list, then refresh both lists
+  function branchChanged() {
+    fillSubjects();
+    showSchedule();
+    showCancelled();
+  }
+
+  // Show only the classes that match the chosen branch, day and subject
+  function showSchedule() {
+    var branch = document.getElementById("branchSelect").value;
+    var day = document.getElementById("daySelect").value;
+    var subject = document.getElementById("subjectSelect").value;
+    var html = "";
+    var count = 0;
+
+    for (var i = 0; i < classes.length; i++) {
+      var c = classes[i];
+
+      // A class is shown only if it passes all 3 checks ("All" means no filter)
+      var branchOk = (branch === "All" || c.branch === branch);
+      var dayOk = (day === "All" || c.day === day);
+      var subjectOk = (subject === "All" || c.subject === subject);
+
+      if (branchOk && dayOk && subjectOk) {
+        count++;
+        var extraClass = c.cancelled ? "cancelled" : "";
+        var statusTag = c.cancelled ? '<span class="tag">Cancelled</span>' : "";
+        var buttonText = c.cancelled ? "Undo cancel" : "Mark as cancelled";
+
+        html += '<div class="card ' + extraClass + '">' +
+                  '<h3>' + c.subject + '</h3>' +
+                  '<p>Branch: ' + c.branch + '</p>' +
+                  '<p>' + c.day + ', ' + c.time + '</p>' +
+                  '<p>Room: ' + c.room + '</p>' +
+                  statusTag + '<br>' +
+                  '<button class="small-btn" onclick="toggleCancel(' + c.id + ')">' + buttonText + '</button>' +
+                '</div>';
+      }
+    }
+
+    if (count === 0) {
+      html = '<p class="empty">No classes found for this choice. Try another day or subject.</p>';
+    }
+    document.getElementById("scheduleList").innerHTML = html;
+  }
+
+  /* =====================================================
+     FEATURE 2: cancel / un-cancel a class, and list cancelled ones
+     (In a real app, only teachers would be allowed to do this.)
+     ===================================================== */
+  function toggleCancel(classId) {
+    for (var i = 0; i < classes.length; i++) {
+      if (classes[i].id === classId) {
+        classes[i].cancelled = !classes[i].cancelled;  // flip true <-> false
+      }
+    }
+    showSchedule();
+    showCancelled();
+  }
+
+  function showCancelled() {
+    var branch = document.getElementById("branchSelect").value;  // same branch as the Schedule tab
+    var html = "";
+    var count = 0;
+
+    for (var i = 0; i < classes.length; i++) {
+      var c = classes[i];
+      if (c.cancelled && (branch === "All" || c.branch === branch)) {
+        count++;
+        html += '<div class="card cancelled">' +
+                  '<h3>' + c.subject + '</h3>' +
+                  '<p>Branch: ' + c.branch + '</p>' +
+                  '<p>' + c.day + ', ' + c.time + '</p>' +
+                  '<p>Room: ' + c.room + '</p>' +
+                  '<span class="tag">Cancelled</span>' +
+                '</div>';
+      }
+    }
+
+    if (count === 0) {
+      html = '<p class="empty">No cancelled classes. All classes are on!</p>';
+    }
+    document.getElementById("cancelledList").innerHTML = html;
+  }
+
+  /* =====================================================
+     FEATURE 3: show event alerts with date, time and venue
+     ===================================================== */
+  function showEvents() {
+    var html = "";
+    for (var i = 0; i < events.length; i++) {
+      var e = events[i];
+      html += '<div class="card">' +
+                '<h3>' + e.name + '</h3>' +
+                '<p>Date: ' + e.date + '</p>' +
+                '<p>Time: ' + e.time + '</p>' +
+                '<p>Venue: ' + e.venue + '</p>' +
+              '</div>';
+    }
+    document.getElementById("eventList").innerHTML = html;
+  }
+
+  /* =====================================================
+     FEATURE 4: lost and found - show items and add new ones
+     ===================================================== */
+  function showItems() {
+    var html = "";
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      var label = item.type === "lost" ? "Lost" : "Found";
+
+      // Only show a picture if this item has one
+      var photoHtml = "";
+      if (item.photo) {
+        photoHtml = '<img class="item-photo" src="' + item.photo + '" alt="Photo of ' + item.name + '">';
+      }
+
+      html += '<div class="card">' +
+                '<h3>' + item.name + '</h3>' +
+                '<span class="tag ' + item.type + '">' + label + '</span>' +
+                '<p>Place: ' + item.place + '</p>' +
+                '<p>Contact: ' + item.contact + '</p>' +
+                photoHtml +
+              '</div>';
+    }
+    document.getElementById("itemList").innerHTML = html;
+  }
+
+  function addItem(event) {
+    event.preventDefault();   // stops the page from reloading when the form is submitted
+
+    var form = event.target;
+    var newItem = {
+      name: document.getElementById("itemName").value,
+      place: document.getElementById("itemPlace").value,
+      type: document.getElementById("itemType").value,
+      contact: document.getElementById("itemContact").value,
+      photo: ""               // empty means "no photo"
+    };
+
+    // Save the item and refresh the list (used in both cases below)
+    function saveItem() {
+      items.unshift(newItem); // unshift = add to the START of the list
+      showItems();            // redraw the list
+      form.reset();           // clear the form
+    }
+
+    var file = document.getElementById("itemPhoto").files[0];
+
+    if (file) {
+      // A photo was chosen: FileReader turns it into text the browser can show
+      var reader = new FileReader();
+      reader.onload = function () {
+        newItem.photo = reader.result;  // the photo as text
+        saveItem();                     // save only after the photo is ready
+      };
+      reader.readAsDataURL(file);
+    } else {
+      // No photo chosen: just save the item
+      saveItem();
+    }
+  }
+
+  /* =====================================================
+     FEATURE 5: canteen crowd
+     Sample data: the usual crowd level in each time slot.
+     Hours use the 24-hour clock (12 = 12 PM, 14 = 2 PM).
+     ===================================================== */
+  var canteenSlots = [
+    { start: 8,  end: 10, label: "8:00 AM - 10:00 AM",  level: "Low" },
+    { start: 10, end: 12, label: "10:00 AM - 12:00 PM", level: "Medium" },
+    { start: 12, end: 14, label: "12:00 PM - 2:00 PM",  level: "High" },
+    { start: 14, end: 16, label: "2:00 PM - 4:00 PM",   level: "Low" },
+    { start: 16, end: 18, label: "4:00 PM - 6:00 PM",   level: "Medium" }
+  ];
+
+  // Friendly words for each level
+  var crowdText = { Low: "Less crowd", Medium: "Moderate", High: "Very busy" };
+
+  // Stores what a student reported. Empty means nobody has reported yet.
+  var liveReport = "";
+
+  function reportCrowd(level) {
+    liveReport = level;
+    showCanteen();
+  }
+
+  function showCanteen() {
+    // 1. Find which time slot we are in right now
+    var hour = new Date().getHours();
+    var nowSlot = null;
+    for (var i = 0; i < canteenSlots.length; i++) {
+      if (hour >= canteenSlots[i].start && hour < canteenSlots[i].end) {
+        nowSlot = canteenSlots[i];
+      }
+    }
+
+    // 2. Big "right now" card: student report first, then usual pattern
+    var nowHtml = "";
+    if (liveReport !== "") {
+      nowHtml = '<div class="card ' + liveReport.toLowerCase() + '">' +
+                  '<h3>Right now: ' + crowdText[liveReport] + '</h3>' +
+                  '<p>Reported by a student just now.</p>' +
+                '</div>';
+    } else if (nowSlot !== null) {
+      nowHtml = '<div class="card ' + nowSlot.level.toLowerCase() + '">' +
+                  '<h3>Right now: ' + crowdText[nowSlot.level] + '</h3>' +
+                  '<p>This is the usual crowd at this time.</p>' +
+                '</div>';
+    } else {
+      nowHtml = '<div class="card"><h3>Canteen is closed</h3>' +
+                '<p>It is open from 8:00 AM to 6:00 PM.</p></div>';
+    }
+    document.getElementById("canteenNow").innerHTML = nowHtml;
+
+    // 3. List every slot, and collect the "Low" ones as best times
+    var slotsHtml = "";
+    var bestTimes = [];
+    for (var j = 0; j < canteenSlots.length; j++) {
+      var slot = canteenSlots[j];
+      var isNow = (slot === nowSlot) ? " (now)" : "";
+      if (slot.level === "Low") {
+        bestTimes.push(slot.label);
+      }
+      slotsHtml += '<div class="card ' + slot.level.toLowerCase() + '">' +
+                     '<h3>' + slot.label + isNow + '</h3>' +
+                     '<span class="tag ' + slot.level.toLowerCase() + '">' + crowdText[slot.level] + '</span>' +
+                   '</div>';
+    }
+
+    // 4. Tip card: the best times to go
+    var tip = '<div class="card"><h3>Best time to go</h3><p>' + bestTimes.join(" and ") + '</p></div>';
+    document.getElementById("canteenSlots").innerHTML = tip + slotsHtml;
+  }
+
+  /* =====================================================
+     START: run these when the page opens
+     ===================================================== */
+  fillSubjects();
+  showSchedule();
+  showCancelled();
+  showEvents();
+  showItems();
+  showCanteen();
+</script>
+
+</body>
+</html>
